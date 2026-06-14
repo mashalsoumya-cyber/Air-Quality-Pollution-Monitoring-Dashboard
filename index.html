@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Advanced IoT Air Quality Dashboard</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <main class="app-shell">
+    <header class="topbar">
+      <div>
+        <p class="eyebrow">ESP32 virtual telemetry network</p>
+        <h1>Air Quality Command Center</h1>
+      </div>
+      <div class="top-actions">
+        <div class="system-state">
+          <span id="connection-dot" class="dot"></span>
+          <span id="connection-label">Streaming</span>
+        </div>
+        <button id="pause-button" type="button">Pause</button>
+        <button id="export-button" class="secondary" type="button">Export CSV</button>
+      </div>
+    </header>
+
+    <section class="control-strip" aria-label="Monitoring controls">
+      <label>
+        Station
+        <select id="station-select">
+          <option value="campus-gate">Campus Gate</option>
+          <option value="main-road">Main Road</option>
+          <option value="lab-block">Lab Block</option>
+          <option value="hostel-zone">Hostel Zone</option>
+        </select>
+      </label>
+      <label>
+        Scenario
+        <select id="scenario-select">
+          <option value="normal">Normal day</option>
+          <option value="traffic">Traffic peak</option>
+          <option value="industrial">Industrial plume</option>
+          <option value="rain">After rain</option>
+        </select>
+      </label>
+      <label>
+        Update rate
+        <input id="rate-slider" type="range" min="800" max="5000" step="200" value="1600">
+        <span id="rate-label">1.6s</span>
+      </label>
+      <label>
+        PM2.5 limit
+        <input id="pm25-limit" type="number" min="10" max="200" value="35">
+      </label>
+      <label>
+        CO2 limit
+        <input id="co2-limit" type="number" min="500" max="3000" value="1000">
+      </label>
+    </section>
+
+    <section class="hero-grid">
+      <article class="aqi-panel" id="aqi-panel">
+        <p class="label">Live AQI</p>
+        <strong id="aqi-value">--</strong>
+        <span id="aqi-status">Starting</span>
+        <div class="aqi-scale" aria-hidden="true">
+          <span></span><span></span><span></span><span></span><span></span>
+        </div>
+      </article>
+
+      <article class="panel status-panel">
+        <div class="panel-header">
+          <h2>Station Status</h2>
+          <span id="packet-id">PKT-0000</span>
+        </div>
+        <div class="status-grid">
+          <div>
+            <p class="label">Station</p>
+            <strong id="station-name">--</strong>
+          </div>
+          <div>
+            <p class="label">Primary pollutant</p>
+            <strong id="primary-pollutant">--</strong>
+          </div>
+          <div>
+            <p class="label">Forecast</p>
+            <strong id="forecast">--</strong>
+          </div>
+          <div>
+            <p class="label">Last packet</p>
+            <strong id="last-update">--</strong>
+          </div>
+        </div>
+      </article>
+
+      <article class="panel map-panel">
+        <div class="panel-header">
+          <h2>Node Map</h2>
+          <span id="network-health">4 nodes online</span>
+        </div>
+        <div class="node-map" id="node-map"></div>
+      </article>
+    </section>
+
+    <section class="metric-grid" aria-label="Sensor readings">
+      <article class="metric-card" data-metric="pm25">
+        <p>PM2.5</p>
+        <strong><span id="pm25">--</span> ug/m3</strong>
+        <small id="pm25-state">--</small>
+      </article>
+      <article class="metric-card" data-metric="pm10">
+        <p>PM10</p>
+        <strong><span id="pm10">--</span> ug/m3</strong>
+        <small id="pm10-state">--</small>
+      </article>
+      <article class="metric-card" data-metric="co2">
+        <p>CO2</p>
+        <strong><span id="co2">--</span> ppm</strong>
+        <small id="co2-state">--</small>
+      </article>
+      <article class="metric-card" data-metric="co">
+        <p>CO</p>
+        <strong><span id="co">--</span> ppm</strong>
+        <small id="co-state">--</small>
+      </article>
+      <article class="metric-card" data-metric="temp">
+        <p>Temperature</p>
+        <strong><span id="temperature">--</span> C</strong>
+        <small>DHT22 / BME280</small>
+      </article>
+      <article class="metric-card" data-metric="humidity">
+        <p>Humidity</p>
+        <strong><span id="humidity">--</span>%</strong>
+        <small>Ambient moisture</small>
+      </article>
+      <article class="metric-card" data-metric="pressure">
+        <p>Pressure</p>
+        <strong><span id="pressure">--</span> hPa</strong>
+        <small>Weather context</small>
+      </article>
+      <article class="metric-card" data-metric="noise">
+        <p>Noise</p>
+        <strong><span id="noise">--</span> dB</strong>
+        <small>Urban activity</small>
+      </article>
+    </section>
+
+    <section class="dashboard-grid">
+      <article class="panel chart-panel">
+        <div class="panel-header">
+          <h2>Real-Time Telemetry</h2>
+          <div class="legend">
+            <span class="aqi-key">AQI</span>
+            <span class="pm-key">PM2.5</span>
+            <span class="co2-key">CO2 / 10</span>
+            <span class="co-key">CO x 10</span>
+          </div>
+        </div>
+        <canvas id="telemetry-chart"></canvas>
+      </article>
+
+      <article class="panel alert-panel">
+        <div class="panel-header">
+          <h2>Alert Center</h2>
+          <span id="alert-badge">Normal</span>
+        </div>
+        <ul id="alerts" class="alert-list">
+          <li>No active alerts.</li>
+        </ul>
+      </article>
+    </section>
+
+    <section class="bottom-grid">
+      <article class="panel">
+        <div class="panel-header">
+          <h2>Recent Packets</h2>
+          <span id="sample-count">0 samples</span>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Time</th>
+                <th>Station</th>
+                <th>AQI</th>
+                <th>PM2.5</th>
+                <th>CO2</th>
+                <th>CO</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody id="history-body"></tbody>
+          </table>
+        </div>
+      </article>
+
+      <article class="panel">
+        <div class="panel-header">
+          <h2>Device Health</h2>
+          <span id="uptime">00:00</span>
+        </div>
+        <div class="health-list">
+          <div><span>MQTT/API link</span><strong id="link-quality">--</strong></div>
+          <div><span>Battery</span><strong id="battery">--</strong></div>
+          <div><span>Signal</span><strong id="signal">--</strong></div>
+          <div><span>Sensor confidence</span><strong id="confidence">--</strong></div>
+        </div>
+      </article>
+    </section>
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>
